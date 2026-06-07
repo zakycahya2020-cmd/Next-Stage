@@ -12,16 +12,7 @@ type Pelanggan = {
   nama_pelanggan: string;
 };
 
-// ── Component: PelangganCard ──────────────────────────────────────────────────
-function PelangganCard({ nomor, nama }: { nomor: number; nama: string }) {
-  return (
-    <div style={{ background: "#e6f2ff", padding: "10px", borderRadius: "5px", marginBottom: "10px" }}>
-      <strong>#{nomor}</strong> — {nama}
-    </div>
-  );
-}
-
-// ── Component: TambahPelangganForm (Create) ───────────────────────────────────
+// ── Component: TambahPelangganForm (CREATE) ───────────────────────────────────
 function TambahPelangganForm({ onTambah }: { onTambah: () => void }) {
   const [namaBaru, setNamaBaru] = useState("");
   const [loading, setLoading]   = useState(false);
@@ -78,11 +69,97 @@ function TambahPelangganForm({ onTambah }: { onTambah: () => void }) {
   );
 }
 
-// ── Component: DaftarPelanggan (Read) ─────────────────────────────────────────
-function DaftarPelanggan({ reload }: { reload: number }) {
+// ── Component: PelangganCard (READ + UPDATE + DELETE) ─────────────────────────
+function PelangganCard({
+  nomor,
+  nama,
+  onHapus,
+  onEdit,
+}: {
+  nomor: number;
+  nama: string;
+  onHapus: (nama: string) => void;
+  onEdit: (namaLama: string, namaBaru: string) => void;
+}) {
+  const [modeEdit, setModeEdit] = useState(false);
+  const [namaBaru, setNamaBaru] = useState(nama);
+  const [loadingEdit, setLoadingEdit]   = useState(false);
+  const [loadingHapus, setLoadingHapus] = useState(false);
+
+  async function simpanEdit() {
+    if (!namaBaru.trim() || namaBaru.trim() === nama) {
+      setModeEdit(false);
+      setNamaBaru(nama);
+      return;
+    }
+    setLoadingEdit(true);
+    await onEdit(nama, namaBaru.trim());
+    setLoadingEdit(false);
+    setModeEdit(false);
+  }
+
+  async function hapus() {
+    if (!confirm(`Hapus pelanggan "${nama}"?`)) return;
+    setLoadingHapus(true);
+    await onHapus(nama);
+    setLoadingHapus(false);
+  }
+
+  return (
+    <div style={{ background: "#e6f2ff", padding: "10px 14px", borderRadius: "5px", marginBottom: "10px", display: "flex", alignItems: "center", gap: "10px" }}>
+      <span style={{ fontWeight: "bold", minWidth: "28px" }}>#{nomor}</span>
+
+      {modeEdit ? (
+        <>
+          <input
+            autoFocus
+            value={namaBaru}
+            onChange={(e) => setNamaBaru(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && simpanEdit()}
+            style={{ flex: 1, padding: "6px 8px", borderRadius: "4px", border: "1px solid #0056b3", fontSize: "14px" }}
+          />
+          <button
+            onClick={simpanEdit}
+            disabled={loadingEdit}
+            style={{ background: "#0056b3", color: "white", border: "none", borderRadius: "4px", padding: "6px 10px", cursor: "pointer", fontSize: "13px", whiteSpace: "nowrap" }}
+          >
+            {loadingEdit ? "..." : "Simpan"}
+          </button>
+          <button
+            onClick={() => { setModeEdit(false); setNamaBaru(nama); }}
+            style={{ background: "#6c757d", color: "white", border: "none", borderRadius: "4px", padding: "6px 10px", cursor: "pointer", fontSize: "13px" }}
+          >
+            Batal
+          </button>
+        </>
+      ) : (
+        <>
+          <span style={{ flex: 1, fontSize: "14px" }}>{nama}</span>
+          <button
+            onClick={() => setModeEdit(true)}
+            style={{ background: "#ffc107", color: "#333", border: "none", borderRadius: "4px", padding: "6px 10px", cursor: "pointer", fontSize: "13px", whiteSpace: "nowrap" }}
+          >
+            ✏️ Edit
+          </button>
+          <button
+            onClick={hapus}
+            disabled={loadingHapus}
+            style={{ background: "#dc3545", color: "white", border: "none", borderRadius: "4px", padding: "6px 10px", cursor: "pointer", fontSize: "13px" }}
+          >
+            {loadingHapus ? "..." : "🗑️ Hapus"}
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
+
+// ── Component: DaftarPelanggan (READ + trigger re-fetch) ──────────────────────
+function DaftarPelanggan({ reload, onReload }: { reload: number; onReload: () => void }) {
   const [list, setList]         = useState<Pelanggan[]>([]);
   const [fetching, setFetching] = useState(true);
   const [error, setError]       = useState("");
+  const [pesan, setPesan]       = useState("");
 
   useEffect(() => {
     async function fetchData() {
@@ -91,31 +168,66 @@ function DaftarPelanggan({ reload }: { reload: number }) {
       const { data, error } = await supabase
         .from("pelanggan")
         .select("nama_pelanggan");
-      if (error) {
-        setError("Gagal memuat data: " + error.message);
-      } else {
-        setList(data ?? []);
-      }
+      if (error) setError("Gagal memuat data: " + error.message);
+      else setList(data ?? []);
       setFetching(false);
     }
     fetchData();
   }, [reload]);
 
+  // UPDATE ───────────────────────────────────────────────────────────────────
+  async function handleEdit(namaLama: string, namaBaru: string) {
+    setPesan("");
+    const { error } = await supabase
+      .from("pelanggan")
+      .update({ nama_pelanggan: namaBaru })
+      .eq("nama_pelanggan", namaLama);
+    if (error) {
+      setPesan("❌ Gagal mengubah: " + error.message);
+    } else {
+      setPesan("✅ Nama berhasil diubah!");
+      onReload();
+    }
+  }
+
+  // DELETE ───────────────────────────────────────────────────────────────────
+  async function handleHapus(nama: string) {
+    setPesan("");
+    const { error } = await supabase
+      .from("pelanggan")
+      .delete()
+      .eq("nama_pelanggan", nama);
+    if (error) {
+      setPesan("❌ Gagal menghapus: " + error.message);
+    } else {
+      setPesan("✅ Pelanggan berhasil dihapus!");
+      onReload();
+    }
+  }
+
   return (
     <div style={{ marginTop: "30px" }}>
       <h2 style={{ fontSize: "18px" }}>👥 Daftar Pelanggan</h2>
 
-      {fetching && (
-        <p style={{ color: "#888", fontSize: "14px" }}>Memuat data...</p>
+      {pesan && (
+        <div style={{ padding: "10px", marginBottom: "12px", borderRadius: "4px", fontSize: "14px", background: pesan.startsWith("✅") ? "#d4edda" : "#f8d7da" }}>
+          {pesan}
+        </div>
       )}
-      {!fetching && error && (
-        <p style={{ color: "red", fontSize: "14px" }}>{error}</p>
-      )}
+
+      {fetching && <p style={{ color: "#888", fontSize: "14px" }}>Memuat data...</p>}
+      {!fetching && error && <p style={{ color: "red", fontSize: "14px" }}>{error}</p>}
       {!fetching && !error && list.length === 0 && (
         <p style={{ color: "#888", fontSize: "14px" }}>Belum ada data pelanggan.</p>
       )}
       {!fetching && !error && list.map((p, i) => (
-        <PelangganCard key={i} nomor={i + 1} nama={p.nama_pelanggan} />
+        <PelangganCard
+          key={p.nama_pelanggan + i}
+          nomor={i + 1}
+          nama={p.nama_pelanggan}
+          onEdit={handleEdit}
+          onHapus={handleHapus}
+        />
       ))}
     </div>
   );
@@ -124,14 +236,15 @@ function DaftarPelanggan({ reload }: { reload: number }) {
 // ── Component: LaundryDashboard (Halaman Utama) ───────────────────────────────
 function LaundryDashboard() {
   const [reload, setReload] = useState(0);
+  const refresh = () => setReload((r) => r + 1);
 
   return (
     <div style={{ padding: "20px", fontFamily: "system-ui, sans-serif", maxWidth: "500px", margin: "0 auto" }}>
       <h1 style={{ color: "#0056b3" }}>🧺 Laundry Citra</h1>
       <p>Selamat datang, Kasir!</p>
 
-      <TambahPelangganForm onTambah={() => setReload((r) => r + 1)} />
-      <DaftarPelanggan reload={reload} />
+      <TambahPelangganForm onTambah={refresh} />
+      <DaftarPelanggan reload={reload} onReload={refresh} />
     </div>
   );
 }
