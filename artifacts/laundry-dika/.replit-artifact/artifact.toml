@@ -1,6 +1,6 @@
 kind = "web"
 previewPath = "/"
-title = "Laundry Dika"
+title = "Laundry Citra"
 version = "1.0.0"
 id = "artifacts/laundry-dika"
 router = "path"
