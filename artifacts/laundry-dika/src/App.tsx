@@ -9,7 +9,7 @@ const queryClient = new QueryClient();
 function Home() {
   return (
     <div style={{ padding: '20px', fontFamily: 'system-ui, sans-serif', maxWidth: '500px', margin: '0 auto' }}>
-      <h1 style={{ color: '#0056b3' }}>🧺 Laundry Dika</h1>
+      <h1 style={{ color: '#0056b3' }}>🧺 Laundry Citra</h1>
       <p>Selamat datang, Kasir!</p>
 
       <div style={{ border: '1px solid #ddd', padding: '15px', borderRadius: '8px', marginTop: '20px', backgroundColor: '#f9f9f9' }}>
