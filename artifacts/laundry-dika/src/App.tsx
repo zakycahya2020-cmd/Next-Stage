@@ -7,22 +7,20 @@ const supabase = createClient(
   import.meta.env.VITE_SUPABASE_ANON_KEY as string
 );
 
-// ── Helper ─────────────────────────────────────────────────────────────────────
+// ── Types ─────────────────────────────────────────────────────────────────────
+type Pelanggan = { id_pelanggan: number; nama_pelanggan: string };
+type Jasa      = { id_jasa: number; nama_jasa: string; harga_jasa: number };
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
 function formatRupiah(angka: number) {
   return new Intl.NumberFormat("id-ID", {
     style: "currency", currency: "IDR", minimumFractionDigits: 0,
   }).format(angka);
 }
-function hariIni() { return new Date().toISOString().split("T")[0]; }
+function hariIni()    { return new Date().toISOString().split("T")[0]; }
 function duaHariLagi() {
   const d = new Date(); d.setDate(d.getDate() + 2);
   return d.toISOString().split("T")[0];
-}
-// Ambil nilai dari kolom yang mungkin punya nama berbeda
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function ambil(obj: any, ...keys: string[]): any {
-  for (const k of keys) if (obj[k] !== undefined) return obj[k];
-  return undefined;
 }
 
 // ── Component: ModalKonfirmasi ────────────────────────────────────────────────
@@ -33,7 +31,8 @@ function ModalKonfirmasi({ nama, onYa, onTidak }: { nama: string; onYa: () => vo
         <div style={{ fontSize: "40px", marginBottom: "12px" }}>🗑️</div>
         <h3 style={{ margin: "0 0 8px", fontSize: "18px", color: "#1a1a1a" }}>Hapus Pelanggan?</h3>
         <p style={{ margin: "0 0 24px", fontSize: "14px", color: "#555" }}>
-          Apakah kamu yakin ingin menghapus <strong style={{ color: "#dc3545" }}>"{nama}"</strong>?<br />
+          Apakah kamu yakin ingin menghapus{" "}
+          <strong style={{ color: "#dc3545" }}>"{nama}"</strong>?<br />
           Data yang dihapus tidak bisa dikembalikan.
         </p>
         <div style={{ display: "flex", gap: "10px" }}>
@@ -57,7 +56,9 @@ function TambahPelangganForm({ onTambah }: { onTambah: () => void }) {
   async function tambah() {
     if (!namaBaru.trim()) { setPesan("⚠️ Nama tidak boleh kosong!"); return; }
     setLoading(true); setPesan("");
-    const { error } = await supabase.from("pelanggan").insert([{ nama_pelanggan: namaBaru.trim() }]);
+    const { error } = await supabase
+      .from("pelanggan")
+      .insert([{ nama_pelanggan: namaBaru.trim() }]);
     if (error) { setPesan("❌ Gagal: " + error.message); }
     else { setPesan("✅ Pelanggan berhasil ditambahkan!"); setNamaBaru(""); onTambah(); }
     setLoading(false);
@@ -67,11 +68,16 @@ function TambahPelangganForm({ onTambah }: { onTambah: () => void }) {
     <div style={{ border: "1px solid #ddd", padding: "15px", borderRadius: "8px", marginTop: "20px", backgroundColor: "#f9f9f9" }}>
       <h2 style={{ fontSize: "18px", marginTop: "0" }}>➕ Tambah Pelanggan Baru</h2>
       <label style={{ display: "block", fontSize: "14px", marginBottom: "5px" }}>Nama Pelanggan:</label>
-      <input type="text" placeholder="Ketik nama pelanggan..." value={namaBaru}
-        onChange={(e) => setNamaBaru(e.target.value)} onKeyDown={(e) => e.key === "Enter" && tambah()}
-        style={{ width: "100%", padding: "10px", marginBottom: "15px", borderRadius: "4px", border: "1px solid #ccc", boxSizing: "border-box" }} />
+      <input
+        type="text" placeholder="Ketik nama pelanggan..." value={namaBaru}
+        onChange={(e) => setNamaBaru(e.target.value)}
+        onKeyDown={(e) => e.key === "Enter" && tambah()}
+        style={{ width: "100%", padding: "10px", marginBottom: "15px", borderRadius: "4px", border: "1px solid #ccc", boxSizing: "border-box" }}
+      />
       {pesan && (
-        <div style={{ padding: "10px", marginBottom: "15px", borderRadius: "4px", fontSize: "14px", background: pesan.startsWith("✅") ? "#d4edda" : "#fff3cd" }}>{pesan}</div>
+        <div style={{ padding: "10px", marginBottom: "15px", borderRadius: "4px", fontSize: "14px", background: pesan.startsWith("✅") ? "#d4edda" : "#fff3cd" }}>
+          {pesan}
+        </div>
       )}
       <button onClick={tambah} disabled={loading}
         style={{ background: loading ? "#aaa" : "#28a745", color: "white", padding: "12px", width: "100%", border: "none", borderRadius: "5px", fontWeight: "bold", cursor: loading ? "not-allowed" : "pointer" }}>
@@ -81,51 +87,62 @@ function TambahPelangganForm({ onTambah }: { onTambah: () => void }) {
   );
 }
 
-function PelangganCard({ nomor, nama, onHapus, onEdit }: {
-  nomor: number; nama: string;
-  onHapus: (n: string) => void;
-  onEdit: (lama: string, baru: string) => Promise<void>;
+function PelangganCard({ nomor, pelanggan, onHapus, onEdit }: {
+  nomor: number;
+  pelanggan: Pelanggan;
+  onHapus: (id: number, nama: string) => void;
+  onEdit: (id: number, namaBaru: string) => Promise<void>;
 }) {
-  const [modeEdit, setModeEdit]           = useState(false);
-  const [namaBaru, setNamaBaru]           = useState(nama);
-  const [loadingEdit, setLoadingEdit]     = useState(false);
-  const [showModal, setShowModal]         = useState(false);
-  const [loadingHapus, setLoadingHapus]   = useState(false);
+  const [modeEdit, setModeEdit]         = useState(false);
+  const [namaBaru, setNamaBaru]         = useState(pelanggan.nama_pelanggan);
+  const [loadingEdit, setLoadingEdit]   = useState(false);
+  const [showModal, setShowModal]       = useState(false);
+  const [loadingHapus, setLoadingHapus] = useState(false);
 
   async function simpanEdit() {
-    if (!namaBaru.trim() || namaBaru.trim() === nama) { setModeEdit(false); setNamaBaru(nama); return; }
+    if (!namaBaru.trim() || namaBaru.trim() === pelanggan.nama_pelanggan) {
+      setModeEdit(false); setNamaBaru(pelanggan.nama_pelanggan); return;
+    }
     setLoadingEdit(true);
-    await onEdit(nama, namaBaru.trim());
+    await onEdit(pelanggan.id_pelanggan, namaBaru.trim());
     setLoadingEdit(false); setModeEdit(false);
   }
   async function konfirmasiHapus() {
     setShowModal(false); setLoadingHapus(true);
-    await onHapus(nama);
+    await onHapus(pelanggan.id_pelanggan, pelanggan.nama_pelanggan);
     setLoadingHapus(false);
   }
 
   return (
     <>
-      {showModal && <ModalKonfirmasi nama={nama} onYa={konfirmasiHapus} onTidak={() => setShowModal(false)} />}
+      {showModal && (
+        <ModalKonfirmasi
+          nama={pelanggan.nama_pelanggan}
+          onYa={konfirmasiHapus}
+          onTidak={() => setShowModal(false)}
+        />
+      )}
       <div style={{ background: "#e6f2ff", padding: "10px 14px", borderRadius: "5px", marginBottom: "10px", display: "flex", alignItems: "center", gap: "10px" }}>
         <span style={{ fontWeight: "bold", minWidth: "28px" }}>#{nomor}</span>
         {modeEdit ? (
           <>
-            <input autoFocus value={namaBaru} onChange={(e) => setNamaBaru(e.target.value)}
+            <input autoFocus value={namaBaru}
+              onChange={(e) => setNamaBaru(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && simpanEdit()}
-              style={{ flex: 1, padding: "6px 8px", borderRadius: "4px", border: "1px solid #0056b3", fontSize: "14px" }} />
+              style={{ flex: 1, padding: "6px 8px", borderRadius: "4px", border: "1px solid #0056b3", fontSize: "14px" }}
+            />
             <button onClick={simpanEdit} disabled={loadingEdit}
               style={{ background: "#0056b3", color: "white", border: "none", borderRadius: "4px", padding: "6px 10px", cursor: "pointer", fontSize: "13px" }}>
               {loadingEdit ? "..." : "Simpan"}
             </button>
-            <button onClick={() => { setModeEdit(false); setNamaBaru(nama); }}
+            <button onClick={() => { setModeEdit(false); setNamaBaru(pelanggan.nama_pelanggan); }}
               style={{ background: "#6c757d", color: "white", border: "none", borderRadius: "4px", padding: "6px 10px", cursor: "pointer", fontSize: "13px" }}>
               Batal
             </button>
           </>
         ) : (
           <>
-            <span style={{ flex: 1, fontSize: "14px" }}>{nama}</span>
+            <span style={{ flex: 1, fontSize: "14px" }}>{pelanggan.nama_pelanggan}</span>
             <button onClick={() => setModeEdit(true)}
               style={{ background: "#ffc107", color: "#333", border: "none", borderRadius: "4px", padding: "6px 10px", cursor: "pointer", fontSize: "13px" }}>
               ✏️ Edit
@@ -142,7 +159,7 @@ function PelangganCard({ nomor, nama, onHapus, onEdit }: {
 }
 
 function TabPelanggan() {
-  const [list, setList]         = useState<{ nama_pelanggan: string }[]>([]);
+  const [list, setList]         = useState<Pelanggan[]>([]);
   const [fetching, setFetching] = useState(true);
   const [error, setError]       = useState("");
   const [pesan, setPesan]       = useState("");
@@ -152,24 +169,33 @@ function TabPelanggan() {
   useEffect(() => {
     (async () => {
       setFetching(true); setError("");
-      const { data, error } = await supabase.from("pelanggan").select("nama_pelanggan");
+      const { data, error } = await supabase
+        .from("pelanggan")
+        .select("id_pelanggan, nama_pelanggan")
+        .order("id_pelanggan", { ascending: true });
       if (error) setError("Gagal memuat data: " + error.message);
-      else setList(data ?? []);
+      else setList((data as Pelanggan[]) ?? []);
       setFetching(false);
     })();
   }, [reload]);
 
-  async function handleEdit(namaLama: string, namaBaru: string) {
+  async function handleEdit(id: number, namaBaru: string) {
     setPesan("");
-    const { error } = await supabase.from("pelanggan").update({ nama_pelanggan: namaBaru }).eq("nama_pelanggan", namaLama);
+    const { error } = await supabase
+      .from("pelanggan")
+      .update({ nama_pelanggan: namaBaru })
+      .eq("id_pelanggan", id);
     if (error) setPesan("❌ Gagal mengubah: " + error.message);
     else { setPesan("✅ Nama berhasil diubah!"); refresh(); }
   }
-  async function handleHapus(nama: string) {
+  async function handleHapus(id: number, nama: string) {
     setPesan("");
-    const { error } = await supabase.from("pelanggan").delete().eq("nama_pelanggan", nama);
+    const { error } = await supabase
+      .from("pelanggan")
+      .delete()
+      .eq("id_pelanggan", id);
     if (error) setPesan("❌ Gagal menghapus: " + error.message);
-    else { setPesan("✅ Pelanggan berhasil dihapus!"); refresh(); }
+    else { setPesan(`✅ "${nama}" berhasil dihapus!`); refresh(); }
   }
 
   return (
@@ -178,13 +204,15 @@ function TabPelanggan() {
       <div style={{ marginTop: "30px" }}>
         <h2 style={{ fontSize: "18px" }}>👥 Daftar Pelanggan</h2>
         {pesan && (
-          <div style={{ padding: "10px", marginBottom: "12px", borderRadius: "4px", fontSize: "14px", background: pesan.startsWith("✅") ? "#d4edda" : "#f8d7da" }}>{pesan}</div>
+          <div style={{ padding: "10px", marginBottom: "12px", borderRadius: "4px", fontSize: "14px", background: pesan.startsWith("✅") ? "#d4edda" : "#f8d7da" }}>
+            {pesan}
+          </div>
         )}
         {fetching && <p style={{ color: "#888", fontSize: "14px" }}>Memuat data...</p>}
         {!fetching && error && <p style={{ color: "red", fontSize: "14px" }}>{error}</p>}
         {!fetching && !error && list.length === 0 && <p style={{ color: "#888", fontSize: "14px" }}>Belum ada data pelanggan.</p>}
         {!fetching && !error && list.map((p, i) => (
-          <PelangganCard key={p.nama_pelanggan + i} nomor={i + 1} nama={p.nama_pelanggan} onEdit={handleEdit} onHapus={handleHapus} />
+          <PelangganCard key={p.id_pelanggan} nomor={i + 1} pelanggan={p} onEdit={handleEdit} onHapus={handleHapus} />
         ))}
       </div>
     </div>
@@ -196,40 +224,48 @@ function TabPelanggan() {
 // ══════════════════════════════════════════════════════════════════════════════
 
 function TabTransaksi() {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const [pelangganList, setPelangganList] = useState<any[]>([]);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const [jasaList, setJasaList]           = useState<any[]>([]);
+  const [pelangganList, setPelangganList] = useState<Pelanggan[]>([]);
+  const [jasaList, setJasaList]           = useState<Jasa[]>([]);
   const [loadingData, setLoadingData]     = useState(true);
   const [errorData, setErrorData]         = useState("");
 
-  const [selectedPelanggan, setSelectedPelanggan] = useState("");
-  const [selectedJasaIdx, setSelectedJasaIdx]     = useState<number | "">("");
-  const [berat, setBerat]                         = useState("");
-  const [loading, setLoading]                     = useState(false);
-  const [pesan, setPesan]                         = useState("");
+  const [idPelanggan, setIdPelanggan]   = useState<number | "">("");
+  const [idJasa, setIdJasa]             = useState<number | "">("");
+  const [berat, setBerat]               = useState("");
+  const [loading, setLoading]           = useState(false);
+  const [pesan, setPesan]               = useState("");
 
-  // ── FETCH dropdown data ──────────────────────────────────────────────────
+  // ── Fetch dropdown: pelanggan + jasa ──────────────────────────────────────
   useEffect(() => {
     async function fetchDropdowns() {
       setLoadingData(true);
       setErrorData("");
 
       const [resPelanggan, resJasa] = await Promise.all([
-        supabase.from("pelanggan").select("*"),
-        supabase.from("jasa").select("*"),
+        supabase
+          .from("pelanggan")
+          .select("id_pelanggan, nama_pelanggan")
+          .order("id_pelanggan", { ascending: true }),
+        supabase
+          .from("jasa")
+          .select("id_jasa, nama_jasa, harga_jasa")
+          .order("id_jasa", { ascending: true }),
       ]);
 
       if (resPelanggan.error) {
-        setErrorData("Gagal load pelanggan: " + resPelanggan.error.message);
+        setErrorData("Gagal memuat pelanggan: " + resPelanggan.error.message);
       } else {
-        setPelangganList(resPelanggan.data ?? []);
+        setPelangganList((resPelanggan.data as Pelanggan[]) ?? []);
       }
 
       if (resJasa.error) {
-        setErrorData((prev) => prev + " | Gagal load jasa: " + resJasa.error.message);
+        setErrorData((prev) =>
+          prev
+            ? prev + " | Gagal memuat jasa: " + resJasa.error!.message
+            : "Gagal memuat jasa: " + resJasa.error!.message
+        );
       } else {
-        setJasaList(resJasa.data ?? []);
+        setJasaList((resJasa.data as Jasa[]) ?? []);
       }
 
       setLoadingData(false);
@@ -237,44 +273,21 @@ function TabTransaksi() {
     fetchDropdowns();
   }, []);
 
-  // ── Hitung total harga otomatis ──────────────────────────────────────────
-  const jasaTerpilih = selectedJasaIdx !== "" ? jasaList[selectedJasaIdx as number] : null;
-  const hargaPerKg   = jasaTerpilih
-    ? (ambil(jasaTerpilih, "harga_jasa", "harga", "price") ?? 0)
-    : 0;
+  // ── Hitung total harga otomatis ───────────────────────────────────────────
+  const jasaTerpilih = jasaList.find((j) => j.id_jasa === idJasa) ?? null;
   const beratAngka   = parseFloat(berat) || 0;
-  const totalHarga   = hargaPerKg * beratAngka;
+  const totalHarga   = jasaTerpilih ? jasaTerpilih.harga_jasa * beratAngka : 0;
 
-  // ── Nama tampilan di dropdown jasa ──────────────────────────────────────
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  function labelJasa(j: any) {
-    const nama  = ambil(j, "nama_jasa", "nama", "name") ?? "Jasa";
-    const harga = ambil(j, "harga_jasa", "harga", "price") ?? 0;
-    return `${nama} — ${formatRupiah(harga)}/kg`;
-  }
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  function labelPelanggan(p: any) {
-    return ambil(p, "nama_pelanggan", "nama", "name") ?? JSON.stringify(p);
-  }
-
-  // ── Submit ───────────────────────────────────────────────────────────────
+  // ── Submit ke tabel transaksi ─────────────────────────────────────────────
   async function simpanTransaksi() {
-    if (!selectedPelanggan || selectedJasaIdx === "" || !berat || beratAngka <= 0) {
+    if (!idPelanggan || !idJasa || !berat || beratAngka <= 0) {
       setPesan("⚠️ Semua field wajib diisi dengan benar!"); return;
     }
-
-    const namaJasa = jasaTerpilih
-      ? (ambil(jasaTerpilih, "nama_jasa", "nama", "name") ?? "")
-      : "";
-    const idJasa   = jasaTerpilih
-      ? (ambil(jasaTerpilih, "id", "id_jasa") ?? null)
-      : null;
-
     setLoading(true); setPesan("");
+
     const { error } = await supabase.from("transaksi").insert([{
-      nama_pelanggan:       selectedPelanggan,
+      id_pelanggan:         idPelanggan,
       id_jasa:              idJasa,
-      nama_jasa:            namaJasa,
       berat:                beratAngka,
       total_harga:          totalHarga,
       id_admin:             1,
@@ -286,12 +299,11 @@ function TabTransaksi() {
       setPesan("❌ Gagal menyimpan: " + error.message);
     } else {
       setPesan("✅ Transaksi berhasil disimpan!");
-      setSelectedPelanggan(""); setSelectedJasaIdx(""); setBerat("");
+      setIdPelanggan(""); setIdJasa(""); setBerat("");
     }
     setLoading(false);
   }
 
-  // ── Render ───────────────────────────────────────────────────────────────
   if (loadingData) return <p style={{ color: "#888", fontSize: "14px", marginTop: "24px" }}>Memuat data...</p>;
 
   return (
@@ -305,29 +317,33 @@ function TabTransaksi() {
       <div style={{ border: "1px solid #ddd", padding: "15px", borderRadius: "8px", marginTop: "20px", backgroundColor: "#f9f9f9" }}>
         <h2 style={{ fontSize: "18px", marginTop: "0" }}>🧾 Transaksi Baru</h2>
 
-        {/* Pilih Pelanggan */}
+        {/* Dropdown Pelanggan */}
         <label style={{ display: "block", fontSize: "14px", marginBottom: "5px" }}>Pilih Pelanggan:</label>
         <select
-          value={selectedPelanggan}
-          onChange={(e) => setSelectedPelanggan(e.target.value)}
+          value={idPelanggan}
+          onChange={(e) => setIdPelanggan(e.target.value ? Number(e.target.value) : "")}
           style={{ width: "100%", padding: "10px", marginBottom: "15px", borderRadius: "4px", border: "1px solid #ccc", boxSizing: "border-box" }}
         >
           <option value="">-- Pilih Pelanggan --</option>
-          {pelangganList.map((p, i) => (
-            <option key={i} value={labelPelanggan(p)}>{labelPelanggan(p)}</option>
+          {pelangganList.map((p) => (
+            <option key={p.id_pelanggan} value={p.id_pelanggan}>
+              {p.nama_pelanggan}
+            </option>
           ))}
         </select>
 
-        {/* Pilih Paket Jasa */}
+        {/* Dropdown Jasa */}
         <label style={{ display: "block", fontSize: "14px", marginBottom: "5px" }}>Pilih Paket Jasa:</label>
         <select
-          value={selectedJasaIdx}
-          onChange={(e) => setSelectedJasaIdx(e.target.value !== "" ? Number(e.target.value) : "")}
+          value={idJasa}
+          onChange={(e) => setIdJasa(e.target.value ? Number(e.target.value) : "")}
           style={{ width: "100%", padding: "10px", marginBottom: "15px", borderRadius: "4px", border: "1px solid #ccc", boxSizing: "border-box" }}
         >
           <option value="">-- Pilih Paket Jasa --</option>
-          {jasaList.map((j, i) => (
-            <option key={i} value={i}>{labelJasa(j)}</option>
+          {jasaList.map((j) => (
+            <option key={j.id_jasa} value={j.id_jasa}>
+              {j.nama_jasa} — {formatRupiah(j.harga_jasa)}/kg
+            </option>
           ))}
         </select>
 
@@ -339,8 +355,13 @@ function TabTransaksi() {
           style={{ width: "100%", padding: "10px", marginBottom: "15px", borderRadius: "4px", border: "1px solid #ccc", boxSizing: "border-box" }}
         />
 
-        {/* Total Harga — hitung otomatis */}
-        <div style={{ background: totalHarga > 0 ? "#e6f2ff" : "#f0f0f0", border: "1px solid #cce0ff", borderRadius: "8px", padding: "12px 15px", marginBottom: "18px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+        {/* Total Harga — otomatis */}
+        <div style={{
+          background: totalHarga > 0 ? "#e6f2ff" : "#f0f0f0",
+          border: "1px solid #cce0ff", borderRadius: "8px",
+          padding: "12px 15px", marginBottom: "18px",
+          display: "flex", justifyContent: "space-between", alignItems: "center",
+        }}>
           <span style={{ fontSize: "14px", color: "#555" }}>💰 Total Harga:</span>
           <span style={{ fontSize: "22px", fontWeight: "bold", color: totalHarga > 0 ? "#0056b3" : "#aaa" }}>
             {totalHarga > 0 ? formatRupiah(totalHarga) : "—"}
@@ -354,7 +375,9 @@ function TabTransaksi() {
         </div>
 
         {pesan && (
-          <div style={{ padding: "10px", marginBottom: "15px", borderRadius: "4px", fontSize: "14px", background: pesan.startsWith("✅") ? "#d4edda" : "#fff3cd" }}>{pesan}</div>
+          <div style={{ padding: "10px", marginBottom: "15px", borderRadius: "4px", fontSize: "14px", background: pesan.startsWith("✅") ? "#d4edda" : "#fff3cd" }}>
+            {pesan}
+          </div>
         )}
 
         <button onClick={simpanTransaksi} disabled={loading}
