@@ -405,20 +405,88 @@ function TabTransaksi() {
 // TAB RIWAYAT TRANSAKSI
 // ══════════════════════════════════════════════════════════════════════════════
 
-function badgeStatus(status?: string) {
+const STATUS_LIST = ["Proses Cuci", "Selesai", "Diambil"] as const;
+type StatusValue = typeof STATUS_LIST[number];
+
+function badgeStatus(status?: string): { warna: string; teks: string } {
   const s = (status ?? "Proses Cuci").toLowerCase();
-  const warna =
-    s.includes("selesai") ? "#28a745" :
-    s.includes("diambil") ? "#6c757d" :
-    "#ffc107";
-  const teks =
-    s.includes("selesai") ? "✅ Selesai" :
-    s.includes("diambil") ? "📦 Diambil" :
-    "🔄 Proses Cuci";
+  if (s.includes("diambil")) return { warna: "#6c757d", teks: "📦 Diambil" };
+  if (s.includes("selesai")) return { warna: "#28a745", teks: "✅ Selesai" };
+  return { warna: "#ffc107", teks: "🔄 Proses Cuci" };
+}
+
+function TransaksiCard({ transaksi, onStatusChange }: {
+  transaksi: Transaksi;
+  onStatusChange: (id: number, status: StatusValue) => Promise<void>;
+}) {
+  const [loadingStatus, setLoadingStatus] = useState(false);
+  const namaPelanggan = transaksi.pelanggan?.nama_pelanggan ?? `ID ${transaksi.id_pelanggan}`;
+  const namaJasa      = transaksi.jasa?.nama_jasa ?? `ID ${transaksi.id_jasa}`;
+  const currentStatus = (transaksi.status ?? "Proses Cuci") as StatusValue;
+  const { warna, teks } = badgeStatus(currentStatus);
+
+  async function ubahStatus(newStatus: StatusValue) {
+    if (newStatus === currentStatus) return;
+    setLoadingStatus(true);
+    await onStatusChange(transaksi.id_transaksi, newStatus);
+    setLoadingStatus(false);
+  }
+
   return (
-    <span style={{ fontSize: "12px", fontWeight: "bold", padding: "3px 8px", borderRadius: "12px", background: warna, color: warna === "#ffc107" ? "#333" : "white" }}>
-      {teks}
-    </span>
+    <div style={{ background: "#fff", border: "1px solid #dde", borderRadius: "8px", padding: "14px", marginBottom: "12px", boxShadow: "0 1px 4px rgba(0,0,0,0.06)" }}>
+      {/* Header: nama + badge */}
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "8px" }}>
+        <div>
+          <span style={{ fontWeight: "bold", fontSize: "15px" }}>{namaPelanggan}</span>
+          <span style={{ marginLeft: "8px", fontSize: "12px", color: "#888" }}>#{transaksi.id_transaksi}</span>
+        </div>
+        <span style={{ fontSize: "12px", fontWeight: "bold", padding: "3px 8px", borderRadius: "12px", background: warna, color: warna === "#ffc107" ? "#333" : "white" }}>
+          {teks}
+        </span>
+      </div>
+
+      {/* Detail */}
+      <div style={{ fontSize: "13px", color: "#555", lineHeight: "1.8", marginBottom: "12px" }}>
+        <span>🧺 {namaJasa}</span><br />
+        <span>⚖️ {transaksi.berat} kg</span><br />
+        <span>💰 <strong style={{ color: "#0056b3" }}>{formatRupiah(transaksi.total_harga)}</strong></span><br />
+        <span>📅 Masuk: {transaksi.tgl_masuk}</span><br />
+        <span>⏳ Estimasi selesai: {transaksi.tgl_selesai_estimasi}</span>
+      </div>
+
+      {/* Tombol ubah status */}
+      <div style={{ borderTop: "1px solid #eee", paddingTop: "10px" }}>
+        <p style={{ fontSize: "12px", color: "#888", margin: "0 0 6px" }}>Ubah Status:</p>
+        <div style={{ display: "flex", gap: "6px" }}>
+          {STATUS_LIST.map((s) => {
+            const aktif = s === currentStatus;
+            const cfg: Record<StatusValue, { bg: string; color: string }> = {
+              "Proses Cuci": { bg: "#ffc107", color: "#333" },
+              "Selesai":     { bg: "#28a745", color: "white" },
+              "Diambil":     { bg: "#6c757d", color: "white" },
+            };
+            return (
+              <button
+                key={s}
+                onClick={() => ubahStatus(s)}
+                disabled={aktif || loadingStatus}
+                style={{
+                  flex: 1, padding: "7px 4px", fontSize: "12px", fontWeight: aktif ? "bold" : "normal",
+                  borderRadius: "6px", cursor: aktif || loadingStatus ? "default" : "pointer",
+                  border: aktif ? `2px solid ${cfg[s].bg}` : "1px solid #ccc",
+                  background: aktif ? cfg[s].bg : "#f8f8f8",
+                  color: aktif ? cfg[s].color : "#555",
+                  opacity: loadingStatus && !aktif ? 0.5 : 1,
+                  transition: "all 0.15s",
+                }}
+              >
+                {s === "Proses Cuci" ? "🔄 Proses" : s === "Selesai" ? "✅ Selesai" : "📦 Diambil"}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -426,22 +494,16 @@ function TabRiwayat() {
   const [list, setList]         = useState<Transaksi[]>([]);
   const [fetching, setFetching] = useState(true);
   const [error, setError]       = useState("");
+  const [pesan, setPesan]       = useState("");
   const [reload, setReload]     = useState(0);
 
   useEffect(() => {
     async function fetchRiwayat() {
       setFetching(true); setError("");
-
-      // Coba join dengan tabel pelanggan & jasa via foreign key
       const { data, error } = await supabase
         .from("transaksi")
-        .select(`
-          *,
-          pelanggan ( nama_pelanggan ),
-          jasa      ( nama_jasa )
-        `)
+        .select(`*, pelanggan ( nama_pelanggan ), jasa ( nama_jasa )`)
         .order("tgl_masuk", { ascending: false });
-
       if (error) setError("Gagal memuat riwayat: " + error.message);
       else setList((data as Transaksi[]) ?? []);
       setFetching(false);
@@ -449,46 +511,52 @@ function TabRiwayat() {
     fetchRiwayat();
   }, [reload]);
 
+  async function handleStatusChange(id: number, status: StatusValue) {
+    setPesan("");
+    const { error } = await supabase
+      .from("transaksi")
+      .update({ status })
+      .eq("id_transaksi", id);
+    if (error) {
+      setPesan("❌ Gagal update status: " + error.message);
+    } else {
+      setPesan("✅ Status berhasil diubah!");
+      setList((prev) =>
+        prev.map((t) => t.id_transaksi === id ? { ...t, status } : t)
+      );
+    }
+  }
+
   return (
     <div style={{ marginTop: "20px" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
         <h2 style={{ fontSize: "18px", margin: 0 }}>📋 Riwayat Transaksi</h2>
         <button
-          onClick={() => setReload((r) => r + 1)}
+          onClick={() => { setPesan(""); setReload((r) => r + 1); }}
           style={{ fontSize: "13px", padding: "6px 12px", borderRadius: "6px", border: "1px solid #0056b3", background: "white", color: "#0056b3", cursor: "pointer" }}
         >
           🔄 Refresh
         </button>
       </div>
 
+      {pesan && (
+        <div style={{ padding: "10px", marginBottom: "12px", borderRadius: "6px", fontSize: "14px", background: pesan.startsWith("✅") ? "#d4edda" : "#f8d7da" }}>
+          {pesan}
+        </div>
+      )}
+
       {fetching && <p style={{ color: "#888", fontSize: "14px" }}>Memuat data...</p>}
       {!fetching && error && <p style={{ color: "red", fontSize: "14px" }}>{error}</p>}
       {!fetching && !error && list.length === 0 && (
         <p style={{ color: "#888", fontSize: "14px" }}>Belum ada transaksi tercatat.</p>
       )}
-
-      {!fetching && !error && list.map((t, i) => {
-        const namaPelanggan = t.pelanggan?.nama_pelanggan ?? `ID ${t.id_pelanggan}`;
-        const namaJasa      = t.jasa?.nama_jasa ?? `ID ${t.id_jasa}`;
-        return (
-          <div key={t.id_transaksi ?? i} style={{ background: "#fff", border: "1px solid #dde", borderRadius: "8px", padding: "14px", marginBottom: "12px", boxShadow: "0 1px 4px rgba(0,0,0,0.06)" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "8px" }}>
-              <div>
-                <span style={{ fontWeight: "bold", fontSize: "15px" }}>{namaPelanggan}</span>
-                <span style={{ marginLeft: "8px", fontSize: "12px", color: "#888" }}>#{t.id_transaksi}</span>
-              </div>
-              {badgeStatus(t.status)}
-            </div>
-            <div style={{ fontSize: "13px", color: "#555", lineHeight: "1.8" }}>
-              <span>🧺 {namaJasa}</span><br />
-              <span>⚖️ {t.berat} kg</span><br />
-              <span>💰 <strong style={{ color: "#0056b3" }}>{formatRupiah(t.total_harga)}</strong></span><br />
-              <span>📅 Masuk: {t.tgl_masuk}</span><br />
-              <span>⏳ Estimasi selesai: {t.tgl_selesai_estimasi}</span>
-            </div>
-          </div>
-        );
-      })}
+      {!fetching && !error && list.map((t, i) => (
+        <TransaksiCard
+          key={t.id_transaksi ?? i}
+          transaksi={t}
+          onStatusChange={handleStatusChange}
+        />
+      ))}
     </div>
   );
 }
