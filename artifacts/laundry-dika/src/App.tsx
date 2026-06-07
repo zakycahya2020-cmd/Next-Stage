@@ -1,18 +1,18 @@
 import { useState, useEffect } from "react";
 import { createClient } from "@supabase/supabase-js";
 
-// ── Supabase client ──────────────────────────────────────────────────────────
+// ── Supabase Client ───────────────────────────────────────────────────────────
 const supabase = createClient(
   import.meta.env.VITE_SUPABASE_URL as string,
   import.meta.env.VITE_SUPABASE_ANON_KEY as string
 );
 
-// ── Types ────────────────────────────────────────────────────────────────────
+// ── Types ─────────────────────────────────────────────────────────────────────
 type Pelanggan = {
   nama_pelanggan: string;
 };
 
-// ── Component: PelangganCard ─────────────────────────────────────────────────
+// ── Component: PelangganCard ──────────────────────────────────────────────────
 function PelangganCard({ nomor, nama }: { nomor: number; nama: string }) {
   return (
     <div style={{ background: "#e6f2ff", padding: "10px", borderRadius: "5px", marginBottom: "10px" }}>
@@ -21,67 +21,44 @@ function PelangganCard({ nomor, nama }: { nomor: number; nama: string }) {
   );
 }
 
-// ── Component: StatusInfo ────────────────────────────────────────────────────
-function StatusInfo({ fetching, error, isEmpty }: { fetching: boolean; error: string; isEmpty: boolean }) {
-  if (fetching) return <p style={{ color: "#888", fontSize: "14px" }}>Memuat data pelanggan...</p>;
-  if (error)    return <p style={{ color: "red",  fontSize: "14px" }}>{error}</p>;
-  if (isEmpty)  return <p style={{ color: "#888", fontSize: "14px" }}>Belum ada data pelanggan.</p>;
-  return null;
-}
+// ── Component: TambahPelangganForm (Create) ───────────────────────────────────
+function TambahPelangganForm({ onTambah }: { onTambah: () => void }) {
+  const [namaBaru, setNamaBaru] = useState("");
+  const [loading, setLoading]   = useState(false);
+  const [pesan, setPesan]       = useState("");
 
-// ── Component: TransaksiForm ─────────────────────────────────────────────────
-function TransaksiForm() {
-  const [nama, setNama]     = useState("");
-  const [jasa, setJasa]     = useState("Cuci Komplit (Rp7.000/kg)");
-  const [berat, setBerat]   = useState("");
-  const [loading, setLoading] = useState(false);
-  const [pesan, setPesan]   = useState("");
-
-  async function simpan() {
-    if (!nama.trim() || !berat) {
-      setPesan("⚠️ Nama pelanggan dan berat wajib diisi!");
+  async function tambah() {
+    if (!namaBaru.trim()) {
+      setPesan("⚠️ Nama pelanggan tidak boleh kosong!");
       return;
     }
     setLoading(true);
     setPesan("");
-    const { error } = await supabase.from("transaksi").insert([
-      { nama_pelanggan: nama.trim(), jasa, berat: parseFloat(berat), status: "Proses Cuci" },
-    ]);
+    const { error } = await supabase
+      .from("pelanggan")
+      .insert([{ nama_pelanggan: namaBaru.trim() }]);
     if (error) {
-      setPesan("❌ Gagal menyimpan: " + error.message);
+      setPesan("❌ Gagal menambah: " + error.message);
     } else {
-      setPesan("✅ Transaksi berhasil disimpan!");
-      setNama(""); setBerat(""); setJasa("Cuci Komplit (Rp7.000/kg)");
+      setPesan("✅ Pelanggan berhasil ditambahkan!");
+      setNamaBaru("");
+      onTambah();
     }
     setLoading(false);
   }
 
   return (
     <div style={{ border: "1px solid #ddd", padding: "15px", borderRadius: "8px", marginTop: "20px", backgroundColor: "#f9f9f9" }}>
-      <h2 style={{ fontSize: "18px", marginTop: "0" }}>➕ Input Transaksi Baru</h2>
+      <h2 style={{ fontSize: "18px", marginTop: "0" }}>➕ Tambah Pelanggan Baru</h2>
 
       <label style={{ display: "block", fontSize: "14px", marginBottom: "5px" }}>Nama Pelanggan:</label>
       <input
-        type="text" placeholder="Ketik nama..." value={nama}
-        onChange={(e) => setNama(e.target.value)}
+        type="text"
+        placeholder="Ketik nama pelanggan..."
+        value={namaBaru}
+        onChange={(e) => setNamaBaru(e.target.value)}
+        onKeyDown={(e) => e.key === "Enter" && tambah()}
         style={{ width: "100%", padding: "10px", marginBottom: "15px", borderRadius: "4px", border: "1px solid #ccc", boxSizing: "border-box" }}
-      />
-
-      <label style={{ display: "block", fontSize: "14px", marginBottom: "5px" }}>Pilih Jasa:</label>
-      <select
-        value={jasa} onChange={(e) => setJasa(e.target.value)}
-        style={{ width: "100%", padding: "10px", marginBottom: "15px", borderRadius: "4px", border: "1px solid #ccc", boxSizing: "border-box" }}
-      >
-        <option>Cuci Komplit (Rp7.000/kg)</option>
-        <option>Cuci Kering Saja (Rp5.000/kg)</option>
-        <option>Setrika Saja (Rp4.000/kg)</option>
-      </select>
-
-      <label style={{ display: "block", fontSize: "14px", marginBottom: "5px" }}>Berat Cucian (Kg):</label>
-      <input
-        type="number" placeholder="Misal: 3" value={berat}
-        onChange={(e) => setBerat(e.target.value)}
-        style={{ width: "100%", padding: "10px", marginBottom: "20px", borderRadius: "4px", border: "1px solid #ccc", boxSizing: "border-box" }}
       />
 
       {pesan && (
@@ -91,20 +68,21 @@ function TransaksiForm() {
       )}
 
       <button
-        onClick={simpan} disabled={loading}
-        style={{ background: loading ? "#aaa" : "#0056b3", color: "white", padding: "12px", width: "100%", border: "none", borderRadius: "5px", fontWeight: "bold", cursor: loading ? "not-allowed" : "pointer" }}
+        onClick={tambah}
+        disabled={loading}
+        style={{ background: loading ? "#aaa" : "#28a745", color: "white", padding: "12px", width: "100%", border: "none", borderRadius: "5px", fontWeight: "bold", cursor: loading ? "not-allowed" : "pointer" }}
       >
-        {loading ? "Menyimpan..." : "Simpan Transaksi"}
+        {loading ? "Menyimpan..." : "Tambah Pelanggan"}
       </button>
     </div>
   );
 }
 
-// ── Component: DaftarPelanggan ───────────────────────────────────────────────
-function DaftarPelanggan() {
-  const [list, setList]       = useState<Pelanggan[]>([]);
+// ── Component: DaftarPelanggan (Read) ─────────────────────────────────────────
+function DaftarPelanggan({ reload }: { reload: number }) {
+  const [list, setList]         = useState<Pelanggan[]>([]);
   const [fetching, setFetching] = useState(true);
-  const [error, setError]     = useState("");
+  const [error, setError]       = useState("");
 
   useEffect(() => {
     async function fetchData() {
@@ -113,17 +91,29 @@ function DaftarPelanggan() {
       const { data, error } = await supabase
         .from("pelanggan")
         .select("nama_pelanggan");
-      if (error) setError("Gagal memuat data: " + error.message);
-      else setList(data ?? []);
+      if (error) {
+        setError("Gagal memuat data: " + error.message);
+      } else {
+        setList(data ?? []);
+      }
       setFetching(false);
     }
     fetchData();
-  }, []);
+  }, [reload]);
 
   return (
     <div style={{ marginTop: "30px" }}>
       <h2 style={{ fontSize: "18px" }}>👥 Daftar Pelanggan</h2>
-      <StatusInfo fetching={fetching} error={error} isEmpty={list.length === 0} />
+
+      {fetching && (
+        <p style={{ color: "#888", fontSize: "14px" }}>Memuat data...</p>
+      )}
+      {!fetching && error && (
+        <p style={{ color: "red", fontSize: "14px" }}>{error}</p>
+      )}
+      {!fetching && !error && list.length === 0 && (
+        <p style={{ color: "#888", fontSize: "14px" }}>Belum ada data pelanggan.</p>
+      )}
       {!fetching && !error && list.map((p, i) => (
         <PelangganCard key={i} nomor={i + 1} nama={p.nama_pelanggan} />
       ))}
@@ -131,19 +121,22 @@ function DaftarPelanggan() {
   );
 }
 
-// ── Component: LaundryDashboard (halaman utama) ──────────────────────────────
+// ── Component: LaundryDashboard (Halaman Utama) ───────────────────────────────
 function LaundryDashboard() {
+  const [reload, setReload] = useState(0);
+
   return (
     <div style={{ padding: "20px", fontFamily: "system-ui, sans-serif", maxWidth: "500px", margin: "0 auto" }}>
       <h1 style={{ color: "#0056b3" }}>🧺 Laundry Citra</h1>
       <p>Selamat datang, Kasir!</p>
-      <TransaksiForm />
-      <DaftarPelanggan />
+
+      <TambahPelangganForm onTambah={() => setReload((r) => r + 1)} />
+      <DaftarPelanggan reload={reload} />
     </div>
   );
 }
 
-// ── Root export ───────────────────────────────────────────────────────────────
+// ── Root Export ───────────────────────────────────────────────────────────────
 export default function App() {
   return <LaundryDashboard />;
 }
