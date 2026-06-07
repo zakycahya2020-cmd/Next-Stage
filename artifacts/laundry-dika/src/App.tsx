@@ -12,6 +12,75 @@ type Pelanggan = {
   nama_pelanggan: string;
 };
 
+// ── Component: ModalKonfirmasi ────────────────────────────────────────────────
+function ModalKonfirmasi({
+  nama,
+  onYa,
+  onTidak,
+}: {
+  nama: string;
+  onYa: () => void;
+  onTidak: () => void;
+}) {
+  return (
+    <div
+      style={{
+        position: "fixed", inset: 0,
+        background: "rgba(0,0,0,0.45)",
+        display: "flex", alignItems: "center", justifyContent: "center",
+        zIndex: 1000,
+      }}
+    >
+      <div
+        style={{
+          background: "white",
+          borderRadius: "12px",
+          padding: "28px 24px",
+          maxWidth: "360px",
+          width: "90%",
+          boxShadow: "0 8px 32px rgba(0,0,0,0.18)",
+          textAlign: "center",
+        }}
+      >
+        <div style={{ fontSize: "40px", marginBottom: "12px" }}>🗑️</div>
+        <h3 style={{ margin: "0 0 8px", fontSize: "18px", color: "#1a1a1a" }}>
+          Hapus Pelanggan?
+        </h3>
+        <p style={{ margin: "0 0 24px", fontSize: "14px", color: "#555" }}>
+          Apakah kamu yakin ingin menghapus{" "}
+          <strong style={{ color: "#dc3545" }}>"{nama}"</strong>?
+          <br />
+          Data yang dihapus tidak bisa dikembalikan.
+        </p>
+        <div style={{ display: "flex", gap: "10px" }}>
+          <button
+            onClick={onTidak}
+            style={{
+              flex: 1, padding: "11px",
+              borderRadius: "8px", border: "1px solid #ddd",
+              background: "white", color: "#333",
+              fontWeight: "bold", cursor: "pointer", fontSize: "14px",
+            }}
+          >
+            Batal
+          </button>
+          <button
+            onClick={onYa}
+            style={{
+              flex: 1, padding: "11px",
+              borderRadius: "8px", border: "none",
+              background: "#dc3545", color: "white",
+              fontWeight: "bold", cursor: "pointer", fontSize: "14px",
+            }}
+          >
+            Ya, Hapus
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ── Component: TambahPelangganForm (CREATE) ───────────────────────────────────
 function TambahPelangganForm({ onTambah }: { onTambah: () => void }) {
   const [namaBaru, setNamaBaru] = useState("");
@@ -79,11 +148,12 @@ function PelangganCard({
   nomor: number;
   nama: string;
   onHapus: (nama: string) => void;
-  onEdit: (namaLama: string, namaBaru: string) => void;
+  onEdit: (namaLama: string, namaBaru: string) => Promise<void>;
 }) {
-  const [modeEdit, setModeEdit] = useState(false);
-  const [namaBaru, setNamaBaru] = useState(nama);
-  const [loadingEdit, setLoadingEdit]   = useState(false);
+  const [modeEdit, setModeEdit]     = useState(false);
+  const [namaBaru, setNamaBaru]     = useState(nama);
+  const [loadingEdit, setLoadingEdit] = useState(false);
+  const [showModal, setShowModal]   = useState(false);
   const [loadingHapus, setLoadingHapus] = useState(false);
 
   async function simpanEdit() {
@@ -98,59 +168,69 @@ function PelangganCard({
     setModeEdit(false);
   }
 
-  async function hapus() {
-    if (!confirm(`Hapus pelanggan "${nama}"?`)) return;
+  async function konfirmasiHapus() {
+    setShowModal(false);
     setLoadingHapus(true);
     await onHapus(nama);
     setLoadingHapus(false);
   }
 
   return (
-    <div style={{ background: "#e6f2ff", padding: "10px 14px", borderRadius: "5px", marginBottom: "10px", display: "flex", alignItems: "center", gap: "10px" }}>
-      <span style={{ fontWeight: "bold", minWidth: "28px" }}>#{nomor}</span>
-
-      {modeEdit ? (
-        <>
-          <input
-            autoFocus
-            value={namaBaru}
-            onChange={(e) => setNamaBaru(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && simpanEdit()}
-            style={{ flex: 1, padding: "6px 8px", borderRadius: "4px", border: "1px solid #0056b3", fontSize: "14px" }}
-          />
-          <button
-            onClick={simpanEdit}
-            disabled={loadingEdit}
-            style={{ background: "#0056b3", color: "white", border: "none", borderRadius: "4px", padding: "6px 10px", cursor: "pointer", fontSize: "13px", whiteSpace: "nowrap" }}
-          >
-            {loadingEdit ? "..." : "Simpan"}
-          </button>
-          <button
-            onClick={() => { setModeEdit(false); setNamaBaru(nama); }}
-            style={{ background: "#6c757d", color: "white", border: "none", borderRadius: "4px", padding: "6px 10px", cursor: "pointer", fontSize: "13px" }}
-          >
-            Batal
-          </button>
-        </>
-      ) : (
-        <>
-          <span style={{ flex: 1, fontSize: "14px" }}>{nama}</span>
-          <button
-            onClick={() => setModeEdit(true)}
-            style={{ background: "#ffc107", color: "#333", border: "none", borderRadius: "4px", padding: "6px 10px", cursor: "pointer", fontSize: "13px", whiteSpace: "nowrap" }}
-          >
-            ✏️ Edit
-          </button>
-          <button
-            onClick={hapus}
-            disabled={loadingHapus}
-            style={{ background: "#dc3545", color: "white", border: "none", borderRadius: "4px", padding: "6px 10px", cursor: "pointer", fontSize: "13px" }}
-          >
-            {loadingHapus ? "..." : "🗑️ Hapus"}
-          </button>
-        </>
+    <>
+      {showModal && (
+        <ModalKonfirmasi
+          nama={nama}
+          onYa={konfirmasiHapus}
+          onTidak={() => setShowModal(false)}
+        />
       )}
-    </div>
+
+      <div style={{ background: "#e6f2ff", padding: "10px 14px", borderRadius: "5px", marginBottom: "10px", display: "flex", alignItems: "center", gap: "10px" }}>
+        <span style={{ fontWeight: "bold", minWidth: "28px" }}>#{nomor}</span>
+
+        {modeEdit ? (
+          <>
+            <input
+              autoFocus
+              value={namaBaru}
+              onChange={(e) => setNamaBaru(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && simpanEdit()}
+              style={{ flex: 1, padding: "6px 8px", borderRadius: "4px", border: "1px solid #0056b3", fontSize: "14px" }}
+            />
+            <button
+              onClick={simpanEdit}
+              disabled={loadingEdit}
+              style={{ background: "#0056b3", color: "white", border: "none", borderRadius: "4px", padding: "6px 10px", cursor: "pointer", fontSize: "13px", whiteSpace: "nowrap" }}
+            >
+              {loadingEdit ? "..." : "Simpan"}
+            </button>
+            <button
+              onClick={() => { setModeEdit(false); setNamaBaru(nama); }}
+              style={{ background: "#6c757d", color: "white", border: "none", borderRadius: "4px", padding: "6px 10px", cursor: "pointer", fontSize: "13px" }}
+            >
+              Batal
+            </button>
+          </>
+        ) : (
+          <>
+            <span style={{ flex: 1, fontSize: "14px" }}>{nama}</span>
+            <button
+              onClick={() => setModeEdit(true)}
+              style={{ background: "#ffc107", color: "#333", border: "none", borderRadius: "4px", padding: "6px 10px", cursor: "pointer", fontSize: "13px", whiteSpace: "nowrap" }}
+            >
+              ✏️ Edit
+            </button>
+            <button
+              onClick={() => setShowModal(true)}
+              disabled={loadingHapus}
+              style={{ background: "#dc3545", color: "white", border: "none", borderRadius: "4px", padding: "6px 10px", cursor: "pointer", fontSize: "13px" }}
+            >
+              {loadingHapus ? "..." : "🗑️ Hapus"}
+            </button>
+          </>
+        )}
+      </div>
+    </>
   );
 }
 
@@ -175,34 +255,24 @@ function DaftarPelanggan({ reload, onReload }: { reload: number; onReload: () =>
     fetchData();
   }, [reload]);
 
-  // UPDATE ───────────────────────────────────────────────────────────────────
   async function handleEdit(namaLama: string, namaBaru: string) {
     setPesan("");
     const { error } = await supabase
       .from("pelanggan")
       .update({ nama_pelanggan: namaBaru })
       .eq("nama_pelanggan", namaLama);
-    if (error) {
-      setPesan("❌ Gagal mengubah: " + error.message);
-    } else {
-      setPesan("✅ Nama berhasil diubah!");
-      onReload();
-    }
+    if (error) setPesan("❌ Gagal mengubah: " + error.message);
+    else { setPesan("✅ Nama berhasil diubah!"); onReload(); }
   }
 
-  // DELETE ───────────────────────────────────────────────────────────────────
   async function handleHapus(nama: string) {
     setPesan("");
     const { error } = await supabase
       .from("pelanggan")
       .delete()
       .eq("nama_pelanggan", nama);
-    if (error) {
-      setPesan("❌ Gagal menghapus: " + error.message);
-    } else {
-      setPesan("✅ Pelanggan berhasil dihapus!");
-      onReload();
-    }
+    if (error) setPesan("❌ Gagal menghapus: " + error.message);
+    else { setPesan("✅ Pelanggan berhasil dihapus!"); onReload(); }
   }
 
   return (
@@ -242,7 +312,6 @@ function LaundryDashboard() {
     <div style={{ padding: "20px", fontFamily: "system-ui, sans-serif", maxWidth: "500px", margin: "0 auto" }}>
       <h1 style={{ color: "#0056b3" }}>🧺 Laundry Citra</h1>
       <p>Selamat datang, Kasir!</p>
-
       <TambahPelangganForm onTambah={refresh} />
       <DaftarPelanggan reload={reload} onReload={refresh} />
     </div>
