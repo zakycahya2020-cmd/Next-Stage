@@ -10,6 +10,18 @@ const supabase = createClient(
 // ── Types ─────────────────────────────────────────────────────────────────────
 type Pelanggan = { id_pelanggan: number; nama_pelanggan: string };
 type Jasa      = { id_jasa: number; nama_jasa: string; harga_jasa: number };
+type Transaksi = {
+  id_transaksi: number;
+  id_pelanggan: number;
+  id_jasa: number;
+  berat: number;
+  total_harga: number;
+  tgl_masuk: string;
+  tgl_selesai_estimasi: string;
+  status?: string;
+  pelanggan?: { nama_pelanggan: string };
+  jasa?: { nama_jasa: string };
+};
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 function formatRupiah(angka: number) {
@@ -390,23 +402,116 @@ function TabTransaksi() {
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
+// TAB RIWAYAT TRANSAKSI
+// ══════════════════════════════════════════════════════════════════════════════
+
+function badgeStatus(status?: string) {
+  const s = (status ?? "Proses Cuci").toLowerCase();
+  const warna =
+    s.includes("selesai") ? "#28a745" :
+    s.includes("diambil") ? "#6c757d" :
+    "#ffc107";
+  const teks =
+    s.includes("selesai") ? "✅ Selesai" :
+    s.includes("diambil") ? "📦 Diambil" :
+    "🔄 Proses Cuci";
+  return (
+    <span style={{ fontSize: "12px", fontWeight: "bold", padding: "3px 8px", borderRadius: "12px", background: warna, color: warna === "#ffc107" ? "#333" : "white" }}>
+      {teks}
+    </span>
+  );
+}
+
+function TabRiwayat() {
+  const [list, setList]         = useState<Transaksi[]>([]);
+  const [fetching, setFetching] = useState(true);
+  const [error, setError]       = useState("");
+  const [reload, setReload]     = useState(0);
+
+  useEffect(() => {
+    async function fetchRiwayat() {
+      setFetching(true); setError("");
+
+      // Coba join dengan tabel pelanggan & jasa via foreign key
+      const { data, error } = await supabase
+        .from("transaksi")
+        .select(`
+          *,
+          pelanggan ( nama_pelanggan ),
+          jasa      ( nama_jasa )
+        `)
+        .order("tgl_masuk", { ascending: false });
+
+      if (error) setError("Gagal memuat riwayat: " + error.message);
+      else setList((data as Transaksi[]) ?? []);
+      setFetching(false);
+    }
+    fetchRiwayat();
+  }, [reload]);
+
+  return (
+    <div style={{ marginTop: "20px" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
+        <h2 style={{ fontSize: "18px", margin: 0 }}>📋 Riwayat Transaksi</h2>
+        <button
+          onClick={() => setReload((r) => r + 1)}
+          style={{ fontSize: "13px", padding: "6px 12px", borderRadius: "6px", border: "1px solid #0056b3", background: "white", color: "#0056b3", cursor: "pointer" }}
+        >
+          🔄 Refresh
+        </button>
+      </div>
+
+      {fetching && <p style={{ color: "#888", fontSize: "14px" }}>Memuat data...</p>}
+      {!fetching && error && <p style={{ color: "red", fontSize: "14px" }}>{error}</p>}
+      {!fetching && !error && list.length === 0 && (
+        <p style={{ color: "#888", fontSize: "14px" }}>Belum ada transaksi tercatat.</p>
+      )}
+
+      {!fetching && !error && list.map((t, i) => {
+        const namaPelanggan = t.pelanggan?.nama_pelanggan ?? `ID ${t.id_pelanggan}`;
+        const namaJasa      = t.jasa?.nama_jasa ?? `ID ${t.id_jasa}`;
+        return (
+          <div key={t.id_transaksi ?? i} style={{ background: "#fff", border: "1px solid #dde", borderRadius: "8px", padding: "14px", marginBottom: "12px", boxShadow: "0 1px 4px rgba(0,0,0,0.06)" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "8px" }}>
+              <div>
+                <span style={{ fontWeight: "bold", fontSize: "15px" }}>{namaPelanggan}</span>
+                <span style={{ marginLeft: "8px", fontSize: "12px", color: "#888" }}>#{t.id_transaksi}</span>
+              </div>
+              {badgeStatus(t.status)}
+            </div>
+            <div style={{ fontSize: "13px", color: "#555", lineHeight: "1.8" }}>
+              <span>🧺 {namaJasa}</span><br />
+              <span>⚖️ {t.berat} kg</span><br />
+              <span>💰 <strong style={{ color: "#0056b3" }}>{formatRupiah(t.total_harga)}</strong></span><br />
+              <span>📅 Masuk: {t.tgl_masuk}</span><br />
+              <span>⏳ Estimasi selesai: {t.tgl_selesai_estimasi}</span>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
 // NAVIGASI TAB + HALAMAN UTAMA
 // ══════════════════════════════════════════════════════════════════════════════
 
-type Tab = "pelanggan" | "transaksi";
+type Tab = "pelanggan" | "transaksi" | "riwayat";
 
 function TabBar({ aktif, onChange }: { aktif: Tab; onChange: (t: Tab) => void }) {
   const tabs: { id: Tab; label: string }[] = [
     { id: "pelanggan", label: "👥 Pelanggan" },
     { id: "transaksi", label: "🧾 Transaksi" },
+    { id: "riwayat",   label: "📋 Riwayat" },
   ];
   return (
     <div style={{ display: "flex", borderBottom: "2px solid #ddd", marginTop: "20px" }}>
       {tabs.map((t) => (
         <button key={t.id} onClick={() => onChange(t.id)}
           style={{
-            flex: 1, padding: "12px", border: "none", background: "none", cursor: "pointer",
-            fontSize: "15px", fontWeight: aktif === t.id ? "bold" : "normal",
+            flex: 1, padding: "10px 4px", border: "none", background: "none", cursor: "pointer",
+            fontSize: "13px", fontWeight: aktif === t.id ? "bold" : "normal",
             color: aktif === t.id ? "#0056b3" : "#666",
             borderBottom: aktif === t.id ? "3px solid #0056b3" : "3px solid transparent",
             marginBottom: "-2px", transition: "all 0.15s",
@@ -428,6 +533,7 @@ function LaundryDashboard() {
       <div style={{ marginTop: "4px" }}>
         {tab === "pelanggan" && <TabPelanggan />}
         {tab === "transaksi" && <TabTransaksi />}
+        {tab === "riwayat"   && <TabRiwayat />}
       </div>
     </div>
   );
