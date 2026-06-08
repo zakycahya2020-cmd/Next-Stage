@@ -415,11 +415,14 @@ function badgeStatus(status?: string): { warna: string; teks: string } {
   return { warna: "#ffc107", teks: "🔄 Proses Cuci" };
 }
 
-function TransaksiCard({ transaksi, onStatusChange }: {
+function TransaksiCard({ transaksi, onStatusChange, onHapus }: {
   transaksi: Transaksi;
   onStatusChange: (id: number, status: StatusValue) => Promise<void>;
+  onHapus: (id: number) => Promise<void>;
 }) {
   const [loadingStatus, setLoadingStatus] = useState(false);
+  const [loadingHapus, setLoadingHapus]   = useState(false);
+  const [konfirmHapus, setKonfirmHapus]   = useState(false);
   const namaPelanggan = transaksi.pelanggan?.nama_pelanggan ?? `ID ${transaksi.id_pelanggan}`;
   const namaJasa      = transaksi.jasa?.nama_jasa ?? `ID ${transaksi.id_jasa}`;
   const currentStatus = (transaksi.status ?? "Proses Cuci") as StatusValue;
@@ -432,18 +435,62 @@ function TransaksiCard({ transaksi, onStatusChange }: {
     setLoadingStatus(false);
   }
 
+  async function konfirmasiHapus() {
+    setLoadingHapus(true);
+    await onHapus(transaksi.id_transaksi);
+    setLoadingHapus(false);
+    setKonfirmHapus(false);
+  }
+
   return (
     <div style={{ background: "#fff", border: "1px solid #dde", borderRadius: "8px", padding: "14px", marginBottom: "12px", boxShadow: "0 1px 4px rgba(0,0,0,0.06)" }}>
-      {/* Header: nama + badge */}
+      {/* Header: nama + badge + tombol hapus */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "8px" }}>
         <div>
           <span style={{ fontWeight: "bold", fontSize: "15px" }}>{namaPelanggan}</span>
           <span style={{ marginLeft: "8px", fontSize: "12px", color: "#888" }}>#{transaksi.id_transaksi}</span>
         </div>
-        <span style={{ fontSize: "12px", fontWeight: "bold", padding: "3px 8px", borderRadius: "12px", background: warna, color: warna === "#ffc107" ? "#333" : "white" }}>
-          {teks}
-        </span>
+        <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+          <span style={{ fontSize: "12px", fontWeight: "bold", padding: "3px 8px", borderRadius: "12px", background: warna, color: warna === "#ffc107" ? "#333" : "white" }}>
+            {teks}
+          </span>
+          <button
+            onClick={() => setKonfirmHapus(true)}
+            title="Hapus transaksi"
+            style={{ fontSize: "13px", padding: "3px 10px", borderRadius: "6px", border: "none", background: "#dc3545", color: "white", fontWeight: "bold", cursor: "pointer" }}
+          >
+            🗑️ Hapus
+          </button>
+        </div>
       </div>
+
+      {/* Modal konfirmasi hapus */}
+      {konfirmHapus && (
+        <div style={{ background: "#fff3f3", border: "1px solid #f5c2c7", borderRadius: "8px", padding: "14px", marginBottom: "12px" }}>
+          <p style={{ margin: "0 0 10px", fontSize: "14px", color: "#842029", fontWeight: "bold" }}>
+            ⚠️ Hapus transaksi #{transaksi.id_transaksi}?
+          </p>
+          <p style={{ margin: "0 0 12px", fontSize: "13px", color: "#555" }}>
+            Data transaksi <strong>{namaPelanggan}</strong> ({namaJasa}) akan dihapus permanen dan tidak bisa dikembalikan.
+          </p>
+          <div style={{ display: "flex", gap: "8px" }}>
+            <button
+              onClick={() => setKonfirmHapus(false)}
+              disabled={loadingHapus}
+              style={{ flex: 1, padding: "8px", borderRadius: "6px", border: "1px solid #ccc", background: "white", color: "#333", fontWeight: "bold", cursor: "pointer", fontSize: "13px" }}
+            >
+              Batal
+            </button>
+            <button
+              onClick={konfirmasiHapus}
+              disabled={loadingHapus}
+              style={{ flex: 1, padding: "8px", borderRadius: "6px", border: "none", background: "#dc3545", color: "white", fontWeight: "bold", cursor: loadingHapus ? "default" : "pointer", fontSize: "13px", opacity: loadingHapus ? 0.7 : 1 }}
+            >
+              {loadingHapus ? "Menghapus..." : "Ya, Hapus"}
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Detail */}
       <div style={{ fontSize: "13px", color: "#555", lineHeight: "1.8", marginBottom: "12px" }}>
@@ -527,6 +574,20 @@ function TabRiwayat() {
     }
   }
 
+  async function handleHapus(id: number) {
+    setPesan("");
+    const { error } = await supabase
+      .from("transaksi")
+      .delete()
+      .eq("id_transaksi", id);
+    if (error) {
+      setPesan("❌ Gagal menghapus transaksi: " + error.message);
+    } else {
+      setPesan("✅ Transaksi berhasil dihapus.");
+      setList((prev) => prev.filter((t) => t.id_transaksi !== id));
+    }
+  }
+
   return (
     <div style={{ marginTop: "20px" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
@@ -555,6 +616,7 @@ function TabRiwayat() {
           key={t.id_transaksi ?? i}
           transaksi={t}
           onStatusChange={handleStatusChange}
+          onHapus={handleHapus}
         />
       ))}
     </div>
