@@ -8,6 +8,7 @@ const supabase = createClient(
 );
 
 // ── Types ─────────────────────────────────────────────────────────────────────
+type Admin     = { id_admin: number; nama_admin: string; username: string };
 type Pelanggan = { id_pelanggan: number; nama_pelanggan: string };
 type Jasa      = { id_jasa: number; nama_jasa: string; harga_jasa: number };
 type Transaksi = {
@@ -41,7 +42,7 @@ function ModalKonfirmasi({ nama, onYa, onTidak }: { nama: string; onYa: () => vo
     <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.45)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000 }}>
       <div style={{ background: "white", borderRadius: "12px", padding: "28px 24px", maxWidth: "360px", width: "90%", boxShadow: "0 8px 32px rgba(0,0,0,0.18)", textAlign: "center" }}>
         <div style={{ fontSize: "40px", marginBottom: "12px" }}>🗑️</div>
-        <h3 style={{ margin: "0 0 8px", fontSize: "18px", color: "#1a1a1a" }}>Hapus Pelanggan?</h3>
+        <h3 style={{ margin: "0 0 8px", fontSize: "18px", color: "#1a1a1a" }}>Hapus Data?</h3>
         <p style={{ margin: "0 0 24px", fontSize: "14px", color: "#555" }}>
           Apakah kamu yakin ingin menghapus{" "}
           <strong style={{ color: "#dc3545" }}>"{nama}"</strong>?<br />
@@ -51,6 +52,84 @@ function ModalKonfirmasi({ nama, onYa, onTidak }: { nama: string; onYa: () => vo
           <button onClick={onTidak} style={{ flex: 1, padding: "11px", borderRadius: "8px", border: "1px solid #ddd", background: "white", color: "#333", fontWeight: "bold", cursor: "pointer", fontSize: "14px" }}>Batal</button>
           <button onClick={onYa}    style={{ flex: 1, padding: "11px", borderRadius: "8px", border: "none", background: "#dc3545", color: "white", fontWeight: "bold", cursor: "pointer", fontSize: "14px" }}>Ya, Hapus</button>
         </div>
+      </div>
+    </div>
+  );
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// HALAMAN LOGIN
+// ══════════════════════════════════════════════════════════════════════════════
+
+function LoginScreen({ onLogin }: { onLogin: (admin: Admin) => void }) {
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [loading, setLoading]   = useState(false);
+  const [error, setError]       = useState("");
+
+  async function handleLogin(e: React.FormEvent) {
+    e.preventDefault();
+    if (!username || !password) {
+      setError("Username dan password wajib diisi!");
+      return;
+    }
+    setLoading(true); setError("");
+
+    const { data, error: err } = await supabase
+      .from("admin")
+      .select("id_admin, nama_admin, username")
+      .eq("username", username)
+      .eq("password", password)
+      .single();
+
+    setLoading(false);
+
+    if (err || !data) {
+      setError("❌ Username atau password salah!");
+    } else {
+      onLogin(data as Admin);
+    }
+  }
+
+  return (
+    <div style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: "100vh", background: "#f0f2f5", padding: "20px" }}>
+      <div style={{ background: "white", padding: "40px 30px", borderRadius: "12px", boxShadow: "0 4px 12px rgba(0,0,0,0.1)", width: "100%", maxWidth: "400px", textAlign: "center" }}>
+        <h1 style={{ color: "#0056b3", margin: "0 0 10px", fontSize: "28px" }}>🧺 Laundry Citra</h1>
+        <p style={{ color: "#666", marginBottom: "30px", fontSize: "15px" }}>Silakan masuk untuk melanjutkan</p>
+        
+        {error && (
+          <div style={{ background: "#f8d7da", color: "#721c24", padding: "10px", borderRadius: "6px", marginBottom: "20px", fontSize: "14px" }}>
+            {error}
+          </div>
+        )}
+
+        <form onSubmit={handleLogin} style={{ textAlign: "left" }}>
+          <label style={{ display: "block", fontSize: "14px", color: "#333", marginBottom: "6px", fontWeight: "bold" }}>Username</label>
+          <input 
+            type="text" 
+            value={username} 
+            onChange={(e) => setUsername(e.target.value)}
+            placeholder="Masukkan username..."
+            style={{ width: "100%", padding: "12px", border: "1px solid #ccc", borderRadius: "6px", marginBottom: "20px", boxSizing: "border-box", fontSize: "15px" }}
+          />
+          
+          <label style={{ display: "block", fontSize: "14px", color: "#333", marginBottom: "6px", fontWeight: "bold" }}>Password</label>
+          <input 
+            type="password" 
+            value={password} 
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="Masukkan password..."
+            style={{ width: "100%", padding: "12px", border: "1px solid #ccc", borderRadius: "6px", marginBottom: "24px", boxSizing: "border-box", fontSize: "15px" }}
+          />
+
+          <button 
+            type="submit" 
+            disabled={loading}
+            style={{ width: "100%", padding: "14px", background: loading ? "#aaa" : "#0056b3", color: "white", border: "none", borderRadius: "6px", fontSize: "16px", fontWeight: "bold", cursor: loading ? "not-allowed" : "pointer", transition: "background 0.2s" }}
+          >
+            {loading ? "Memeriksa..." : "Masuk Aplikasi"}
+          </button>
+        </form>
       </div>
     </div>
   );
@@ -235,7 +314,7 @@ function TabPelanggan() {
 // TAB TRANSAKSI
 // ══════════════════════════════════════════════════════════════════════════════
 
-function TabTransaksi() {
+function TabTransaksi({ currentAdminId }: { currentAdminId: number }) {
   const [pelangganList, setPelangganList] = useState<Pelanggan[]>([]);
   const [jasaList, setJasaList]           = useState<Jasa[]>([]);
   const [loadingData, setLoadingData]     = useState(true);
@@ -247,7 +326,6 @@ function TabTransaksi() {
   const [loading, setLoading]           = useState(false);
   const [pesan, setPesan]               = useState("");
 
-  // ── Fetch dropdown: pelanggan + jasa ──────────────────────────────────────
   useEffect(() => {
     async function fetchDropdowns() {
       setLoadingData(true);
@@ -264,33 +342,21 @@ function TabTransaksi() {
           .order("id_jasa", { ascending: true }),
       ]);
 
-      if (resPelanggan.error) {
-        setErrorData("Gagal memuat pelanggan: " + resPelanggan.error.message);
-      } else {
-        setPelangganList((resPelanggan.data as Pelanggan[]) ?? []);
-      }
+      if (resPelanggan.error) setErrorData("Gagal memuat pelanggan: " + resPelanggan.error.message);
+      else setPelangganList((resPelanggan.data as Pelanggan[]) ?? []);
 
-      if (resJasa.error) {
-        setErrorData((prev) =>
-          prev
-            ? prev + " | Gagal memuat jasa: " + resJasa.error!.message
-            : "Gagal memuat jasa: " + resJasa.error!.message
-        );
-      } else {
-        setJasaList((resJasa.data as Jasa[]) ?? []);
-      }
+      if (resJasa.error) setErrorData((prev) => prev ? prev + " | Gagal memuat jasa: " + resJasa.error!.message : "Gagal memuat jasa: " + resJasa.error!.message);
+      else setJasaList((resJasa.data as Jasa[]) ?? []);
 
       setLoadingData(false);
     }
     fetchDropdowns();
   }, []);
 
-  // ── Hitung total harga otomatis ───────────────────────────────────────────
   const jasaTerpilih = jasaList.find((j) => j.id_jasa === idJasa) ?? null;
   const beratAngka   = parseFloat(berat) || 0;
   const totalHarga   = jasaTerpilih ? jasaTerpilih.harga_jasa * beratAngka : 0;
 
-  // ── Submit ke tabel transaksi ─────────────────────────────────────────────
   async function simpanTransaksi() {
     if (!idPelanggan || !idJasa || !berat || beratAngka <= 0) {
       setPesan("⚠️ Semua field wajib diisi dengan benar!"); return;
@@ -302,7 +368,7 @@ function TabTransaksi() {
       id_jasa:              idJasa,
       berat:                beratAngka,
       total_harga:          totalHarga,
-      id_admin:             1,
+      id_admin:             currentAdminId, // Otomatis sesuai yang login!
       tgl_masuk:            hariIni(),
       tgl_selesai_estimasi: duaHariLagi(),
     }]);
@@ -329,7 +395,6 @@ function TabTransaksi() {
       <div style={{ border: "1px solid #ddd", padding: "15px", borderRadius: "8px", marginTop: "20px", backgroundColor: "#f9f9f9" }}>
         <h2 style={{ fontSize: "18px", marginTop: "0" }}>🧾 Transaksi Baru</h2>
 
-        {/* Dropdown Pelanggan */}
         <label style={{ display: "block", fontSize: "14px", marginBottom: "5px" }}>Pilih Pelanggan:</label>
         <select
           value={idPelanggan}
@@ -338,13 +403,10 @@ function TabTransaksi() {
         >
           <option value="">-- Pilih Pelanggan --</option>
           {pelangganList.map((p) => (
-            <option key={p.id_pelanggan} value={p.id_pelanggan}>
-              {p.nama_pelanggan}
-            </option>
+            <option key={p.id_pelanggan} value={p.id_pelanggan}>{p.nama_pelanggan}</option>
           ))}
         </select>
 
-        {/* Dropdown Jasa */}
         <label style={{ display: "block", fontSize: "14px", marginBottom: "5px" }}>Pilih Paket Jasa:</label>
         <select
           value={idJasa}
@@ -353,13 +415,10 @@ function TabTransaksi() {
         >
           <option value="">-- Pilih Paket Jasa --</option>
           {jasaList.map((j) => (
-            <option key={j.id_jasa} value={j.id_jasa}>
-              {j.nama_jasa} — {formatRupiah(j.harga_jasa)}/kg
-            </option>
+            <option key={j.id_jasa} value={j.id_jasa}>{j.nama_jasa} — {formatRupiah(j.harga_jasa)}/kg</option>
           ))}
         </select>
 
-        {/* Berat Cucian */}
         <label style={{ display: "block", fontSize: "14px", marginBottom: "5px" }}>Berat Cucian (Kg):</label>
         <input
           type="number" placeholder="Misal: 3" value={berat} min="0"
@@ -367,29 +426,20 @@ function TabTransaksi() {
           style={{ width: "100%", padding: "10px", marginBottom: "15px", borderRadius: "4px", border: "1px solid #ccc", boxSizing: "border-box" }}
         />
 
-        {/* Total Harga — otomatis */}
-        <div style={{
-          background: totalHarga > 0 ? "#e6f2ff" : "#f0f0f0",
-          border: "1px solid #cce0ff", borderRadius: "8px",
-          padding: "12px 15px", marginBottom: "18px",
-          display: "flex", justifyContent: "space-between", alignItems: "center",
-        }}>
+        <div style={{ background: totalHarga > 0 ? "#e6f2ff" : "#f0f0f0", border: "1px solid #cce0ff", borderRadius: "8px", padding: "12px 15px", marginBottom: "18px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <span style={{ fontSize: "14px", color: "#555" }}>💰 Total Harga:</span>
           <span style={{ fontSize: "22px", fontWeight: "bold", color: totalHarga > 0 ? "#0056b3" : "#aaa" }}>
             {totalHarga > 0 ? formatRupiah(totalHarga) : "—"}
           </span>
         </div>
 
-        {/* Info Tanggal */}
         <div style={{ fontSize: "13px", color: "#777", marginBottom: "18px", lineHeight: "1.7" }}>
           📅 Tanggal masuk: <strong>{hariIni()}</strong><br />
           ⏳ Estimasi selesai: <strong>{duaHariLagi()}</strong>
         </div>
 
         {pesan && (
-          <div style={{ padding: "10px", marginBottom: "15px", borderRadius: "4px", fontSize: "14px", background: pesan.startsWith("✅") ? "#d4edda" : "#fff3cd" }}>
-            {pesan}
-          </div>
+          <div style={{ padding: "10px", marginBottom: "15px", borderRadius: "4px", fontSize: "14px", background: pesan.startsWith("✅") ? "#d4edda" : "#fff3cd" }}>{pesan}</div>
         )}
 
         <button onClick={simpanTransaksi} disabled={loading}
@@ -444,7 +494,6 @@ function TransaksiCard({ transaksi, onStatusChange, onHapus }: {
 
   return (
     <div style={{ background: "#fff", border: "1px solid #dde", borderRadius: "8px", padding: "14px", marginBottom: "12px", boxShadow: "0 1px 4px rgba(0,0,0,0.06)" }}>
-      {/* Header: nama + badge + tombol hapus */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "8px" }}>
         <div>
           <span style={{ fontWeight: "bold", fontSize: "15px" }}>{namaPelanggan}</span>
@@ -454,45 +503,24 @@ function TransaksiCard({ transaksi, onStatusChange, onHapus }: {
           <span style={{ fontSize: "12px", fontWeight: "bold", padding: "3px 8px", borderRadius: "12px", background: warna, color: warna === "#ffc107" ? "#333" : "white" }}>
             {teks}
           </span>
-          <button
-            onClick={() => setKonfirmHapus(true)}
-            title="Hapus transaksi"
-            style={{ fontSize: "13px", padding: "3px 10px", borderRadius: "6px", border: "none", background: "#dc3545", color: "white", fontWeight: "bold", cursor: "pointer" }}
-          >
+          <button onClick={() => setKonfirmHapus(true)} title="Hapus transaksi"
+            style={{ fontSize: "13px", padding: "3px 10px", borderRadius: "6px", border: "none", background: "#dc3545", color: "white", fontWeight: "bold", cursor: "pointer" }}>
             🗑️ Hapus
           </button>
         </div>
       </div>
 
-      {/* Modal konfirmasi hapus */}
       {konfirmHapus && (
         <div style={{ background: "#fff3f3", border: "1px solid #f5c2c7", borderRadius: "8px", padding: "14px", marginBottom: "12px" }}>
-          <p style={{ margin: "0 0 10px", fontSize: "14px", color: "#842029", fontWeight: "bold" }}>
-            ⚠️ Hapus transaksi #{transaksi.id_transaksi}?
-          </p>
-          <p style={{ margin: "0 0 12px", fontSize: "13px", color: "#555" }}>
-            Data transaksi <strong>{namaPelanggan}</strong> ({namaJasa}) akan dihapus permanen dan tidak bisa dikembalikan.
-          </p>
+          <p style={{ margin: "0 0 10px", fontSize: "14px", color: "#842029", fontWeight: "bold" }}>⚠️ Hapus transaksi #{transaksi.id_transaksi}?</p>
+          <p style={{ margin: "0 0 12px", fontSize: "13px", color: "#555" }}>Data transaksi <strong>{namaPelanggan}</strong> akan dihapus permanen.</p>
           <div style={{ display: "flex", gap: "8px" }}>
-            <button
-              onClick={() => setKonfirmHapus(false)}
-              disabled={loadingHapus}
-              style={{ flex: 1, padding: "8px", borderRadius: "6px", border: "1px solid #ccc", background: "white", color: "#333", fontWeight: "bold", cursor: "pointer", fontSize: "13px" }}
-            >
-              Batal
-            </button>
-            <button
-              onClick={konfirmasiHapus}
-              disabled={loadingHapus}
-              style={{ flex: 1, padding: "8px", borderRadius: "6px", border: "none", background: "#dc3545", color: "white", fontWeight: "bold", cursor: loadingHapus ? "default" : "pointer", fontSize: "13px", opacity: loadingHapus ? 0.7 : 1 }}
-            >
-              {loadingHapus ? "Menghapus..." : "Ya, Hapus"}
-            </button>
+            <button onClick={() => setKonfirmHapus(false)} disabled={loadingHapus} style={{ flex: 1, padding: "8px", borderRadius: "6px", border: "1px solid #ccc", background: "white", color: "#333", fontWeight: "bold", cursor: "pointer", fontSize: "13px" }}>Batal</button>
+            <button onClick={konfirmasiHapus} disabled={loadingHapus} style={{ flex: 1, padding: "8px", borderRadius: "6px", border: "none", background: "#dc3545", color: "white", fontWeight: "bold", cursor: loadingHapus ? "default" : "pointer", fontSize: "13px", opacity: loadingHapus ? 0.7 : 1 }}>{loadingHapus ? "Menghapus..." : "Ya, Hapus"}</button>
           </div>
         </div>
       )}
 
-      {/* Detail */}
       <div style={{ fontSize: "13px", color: "#555", lineHeight: "1.8", marginBottom: "12px" }}>
         <span>🧺 {namaJasa}</span><br />
         <span>⚖️ {transaksi.berat} kg</span><br />
@@ -501,7 +529,6 @@ function TransaksiCard({ transaksi, onStatusChange, onHapus }: {
         <span>⏳ Estimasi selesai: {transaksi.tgl_selesai_estimasi}</span>
       </div>
 
-      {/* Tombol ubah status */}
       <div style={{ borderTop: "1px solid #eee", paddingTop: "10px" }}>
         <p style={{ fontSize: "12px", color: "#888", margin: "0 0 6px" }}>Ubah Status:</p>
         <div style={{ display: "flex", gap: "6px" }}>
@@ -513,20 +540,8 @@ function TransaksiCard({ transaksi, onStatusChange, onHapus }: {
               "Diambil":     { bg: "#6c757d", color: "white" },
             };
             return (
-              <button
-                key={s}
-                onClick={() => ubahStatus(s)}
-                disabled={aktif || loadingStatus}
-                style={{
-                  flex: 1, padding: "7px 4px", fontSize: "12px", fontWeight: aktif ? "bold" : "normal",
-                  borderRadius: "6px", cursor: aktif || loadingStatus ? "default" : "pointer",
-                  border: aktif ? `2px solid ${cfg[s].bg}` : "1px solid #ccc",
-                  background: aktif ? cfg[s].bg : "#f8f8f8",
-                  color: aktif ? cfg[s].color : "#555",
-                  opacity: loadingStatus && !aktif ? 0.5 : 1,
-                  transition: "all 0.15s",
-                }}
-              >
+              <button key={s} onClick={() => ubahStatus(s)} disabled={aktif || loadingStatus}
+                style={{ flex: 1, padding: "7px 4px", fontSize: "12px", fontWeight: aktif ? "bold" : "normal", borderRadius: "6px", cursor: aktif || loadingStatus ? "default" : "pointer", border: aktif ? `2px solid ${cfg[s].bg}` : "1px solid #ccc", background: aktif ? cfg[s].bg : "#f8f8f8", color: aktif ? cfg[s].color : "#555", opacity: loadingStatus && !aktif ? 0.5 : 1, transition: "all 0.15s" }}>
                 {s === "Proses Cuci" ? "🔄 Proses" : s === "Selesai" ? "✅ Selesai" : "📦 Diambil"}
               </button>
             );
@@ -560,29 +575,19 @@ function TabRiwayat() {
 
   async function handleStatusChange(id: number, status: StatusValue) {
     setPesan("");
-    const { error } = await supabase
-      .from("transaksi")
-      .update({ status })
-      .eq("id_transaksi", id);
-    if (error) {
-      setPesan("❌ Gagal update status: " + error.message);
-    } else {
+    const { error } = await supabase.from("transaksi").update({ status }).eq("id_transaksi", id);
+    if (error) setPesan("❌ Gagal update status: " + error.message);
+    else {
       setPesan("✅ Status berhasil diubah!");
-      setList((prev) =>
-        prev.map((t) => t.id_transaksi === id ? { ...t, status } : t)
-      );
+      setList((prev) => prev.map((t) => t.id_transaksi === id ? { ...t, status } : t));
     }
   }
 
   async function handleHapus(id: number) {
     setPesan("");
-    const { error } = await supabase
-      .from("transaksi")
-      .delete()
-      .eq("id_transaksi", id);
-    if (error) {
-      setPesan("❌ Gagal menghapus transaksi: " + error.message);
-    } else {
+    const { error } = await supabase.from("transaksi").delete().eq("id_transaksi", id);
+    if (error) setPesan("❌ Gagal menghapus transaksi: " + error.message);
+    else {
       setPesan("✅ Transaksi berhasil dihapus.");
       setList((prev) => prev.filter((t) => t.id_transaksi !== id));
     }
@@ -592,33 +597,16 @@ function TabRiwayat() {
     <div style={{ marginTop: "20px" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
         <h2 style={{ fontSize: "18px", margin: 0 }}>📋 Riwayat Transaksi</h2>
-        <button
-          onClick={() => { setPesan(""); setReload((r) => r + 1); }}
-          style={{ fontSize: "13px", padding: "6px 12px", borderRadius: "6px", border: "1px solid #0056b3", background: "white", color: "#0056b3", cursor: "pointer" }}
-        >
+        <button onClick={() => { setPesan(""); setReload((r) => r + 1); }}
+          style={{ fontSize: "13px", padding: "6px 12px", borderRadius: "6px", border: "1px solid #0056b3", background: "white", color: "#0056b3", cursor: "pointer" }}>
           🔄 Refresh
         </button>
       </div>
-
-      {pesan && (
-        <div style={{ padding: "10px", marginBottom: "12px", borderRadius: "6px", fontSize: "14px", background: pesan.startsWith("✅") ? "#d4edda" : "#f8d7da" }}>
-          {pesan}
-        </div>
-      )}
-
+      {pesan && <div style={{ padding: "10px", marginBottom: "12px", borderRadius: "6px", fontSize: "14px", background: pesan.startsWith("✅") ? "#d4edda" : "#f8d7da" }}>{pesan}</div>}
       {fetching && <p style={{ color: "#888", fontSize: "14px" }}>Memuat data...</p>}
       {!fetching && error && <p style={{ color: "red", fontSize: "14px" }}>{error}</p>}
-      {!fetching && !error && list.length === 0 && (
-        <p style={{ color: "#888", fontSize: "14px" }}>Belum ada transaksi tercatat.</p>
-      )}
-      {!fetching && !error && list.map((t, i) => (
-        <TransaksiCard
-          key={t.id_transaksi ?? i}
-          transaksi={t}
-          onStatusChange={handleStatusChange}
-          onHapus={handleHapus}
-        />
-      ))}
+      {!fetching && !error && list.length === 0 && <p style={{ color: "#888", fontSize: "14px" }}>Belum ada transaksi tercatat.</p>}
+      {!fetching && !error && list.map((t, i) => <TransaksiCard key={t.id_transaksi ?? i} transaksi={t} onStatusChange={handleStatusChange} onHapus={handleHapus} />)}
     </div>
   );
 }
@@ -639,13 +627,7 @@ function TabBar({ aktif, onChange }: { aktif: Tab; onChange: (t: Tab) => void })
     <div style={{ display: "flex", borderBottom: "2px solid #ddd", marginTop: "20px" }}>
       {tabs.map((t) => (
         <button key={t.id} onClick={() => onChange(t.id)}
-          style={{
-            flex: 1, padding: "10px 4px", border: "none", background: "none", cursor: "pointer",
-            fontSize: "13px", fontWeight: aktif === t.id ? "bold" : "normal",
-            color: aktif === t.id ? "#0056b3" : "#666",
-            borderBottom: aktif === t.id ? "3px solid #0056b3" : "3px solid transparent",
-            marginBottom: "-2px", transition: "all 0.15s",
-          }}>
+          style={{ flex: 1, padding: "10px 4px", border: "none", background: "none", cursor: "pointer", fontSize: "13px", fontWeight: aktif === t.id ? "bold" : "normal", color: aktif === t.id ? "#0056b3" : "#666", borderBottom: aktif === t.id ? "3px solid #0056b3" : "3px solid transparent", marginBottom: "-2px", transition: "all 0.15s" }}>
           {t.label}
         </button>
       ))}
@@ -653,16 +635,26 @@ function TabBar({ aktif, onChange }: { aktif: Tab; onChange: (t: Tab) => void })
   );
 }
 
-function LaundryDashboard() {
+function LaundryDashboard({ admin, onLogout }: { admin: Admin; onLogout: () => void }) {
   const [tab, setTab] = useState<Tab>("pelanggan");
   return (
     <div style={{ padding: "20px", fontFamily: "system-ui, sans-serif", maxWidth: "500px", margin: "0 auto" }}>
-      <h1 style={{ color: "#0056b3", marginBottom: "0" }}>🧺 Laundry Citra</h1>
-      <p style={{ marginTop: "4px", color: "#555" }}>Selamat datang, Kasir!</p>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+        <div>
+          <h1 style={{ color: "#0056b3", margin: "0 0 4px" }}>🧺 Laundry Citra</h1>
+          <p style={{ margin: "0", color: "#555", fontSize: "14px" }}>
+            Halo, <strong>{admin.nama_admin}</strong>!
+          </p>
+        </div>
+        <button onClick={onLogout} style={{ padding: "6px 12px", background: "#dc3545", color: "white", border: "none", borderRadius: "6px", fontSize: "12px", fontWeight: "bold", cursor: "pointer" }}>
+          Keluar
+        </button>
+      </div>
+
       <TabBar aktif={tab} onChange={setTab} />
       <div style={{ marginTop: "4px" }}>
         {tab === "pelanggan" && <TabPelanggan />}
-        {tab === "transaksi" && <TabTransaksi />}
+        {tab === "transaksi" && <TabTransaksi currentAdminId={admin.id_admin} />}
         {tab === "riwayat"   && <TabRiwayat />}
       </div>
     </div>
@@ -670,5 +662,11 @@ function LaundryDashboard() {
 }
 
 export default function App() {
-  return <LaundryDashboard />;
+  const [loggedInAdmin, setLoggedInAdmin] = useState<Admin | null>(null);
+
+  if (!loggedInAdmin) {
+    return <LoginScreen onLogin={setLoggedInAdmin} />;
+  }
+
+  return <LaundryDashboard admin={loggedInAdmin} onLogout={() => setLoggedInAdmin(null)} />;
 }
